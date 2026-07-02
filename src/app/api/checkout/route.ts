@@ -1,0 +1,127 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { stripe } from "@/lib/stripe";
+import { ORDERING, deliveryFee } from "@/lib/config";
+import type { Fulfillment } from "@/lib/types";
+
+interface Body {
+  lines: { id: string; quantity: number }[];
+  fulfillment: Fulfillment;
+  phone: string;
+  address: string | null;
+  note: string | null;
+}
+
+export async function POST(req: Request) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Bejelentkezés szükséges" }, { status: 401 });
+  }
+
+  const body = (await req.json()) as Body;
+  if (!body.lines?.length) {
+    return NextResponse.json({ error: "Üres kosár" }, { status: 400 });
+  }
+  if (body.fulfillment === "delivery" && !body.address) {
+    return NextResponse.json({ error: "Hiányzó szállítási cím" }, { status: 400 });
+  }
+
+  // Never trust client prices: re-fetch from DB
+  const ids = body.lines.map((l) => l.id);
+  const { data: items, error: itemsError } = await supabase
+    .from("menu_items")
+    .select("id, name, price_huf, is_available")
+    .in("id", ids);
+  if (itemsError || !items || items.length !== ids.length) {
+    return NextResponse.json({ error: "Érvénytelen tétel a kosárban" }, { status: 400 });
+  }
+  if (items.some((i) => !i.is_available)) {
+    return NextResponse.json(
+      { error: "Egy tétel időközben elfogyott — frissítsd a kosarat" },
+      { status: 409 },
+    );
+  }
+
+  const priced = body.lines.map((l) => {
+    const item = items.find((i) => i.id === l.id)!;
+    const quantity = Math.max(1, Math.min(50, Math.floor(l.quantity)));
+    return { ...item, quantity };
+  });
+
+  const subtotal = priced.reduce((s, p) => s + p.price_huf * p.quantity, 0);
+  if (body.fulfillment === "delivery" && subtotal < ORDERING.minDeliveryOrderHuf) {
+    return NextResponse.json({ error: "A rendelés nem éri el a minimumot" }, { status: 400 });
+  }
+  const fee = body.fulfillment === "delivery" ? deliveryFee(subtotal) : 0;
+  const total = subtotal + fee;
+
+  // Create the pending order under the user's own RLS identity
+  const { data: order, error: orderError } = await supabase
+    .from("orders")
+    .insert({
+      user_id: user.id,
+      fulfillment: body.fulfillment,
+      delivery_address: body.address,
+      delivery_note: body.note,
+      contact_phone: body.phone,
+      subtotal_huf: subtotal,
+      delivery_fee_huf: fee,
+      total_huf: total,
+    })
+    .select("id")
+    .single();
+  if (orderError || !order) {
+    return NextResponse.json({ error: "Nem sikerült létrehozni a rendelést" }, { status: 500 });
+  }
+
+  const { error: linesError } = await supabase.from("order_items").insert(
+    priced.map((p) => ({
+      order_id: order.id,
+      menu_item_id: p.id,
+      name_snapshot: p.name,
+      unit_price_huf: p.price_huf,
+      quantity: p.quantity,
+    })),
+  );
+  if (linesError) {
+    return NextResponse.json({ error: "Nem sikerült menteni a tételeket" }, { status: 500 });
+  }
+
+  const site = process.env.NEXT_PUBLIC_SITE_URL!;
+  const session = await stripe.checkout.sessions.create({
+    mode: "payment",
+    customer_email: user.email ?? undefined,
+    line_items: [
+      ...priced.map((p) => ({
+        price_data: {
+          currency: ORDERING.currency,
+          product_data: { name: p.name },
+          unit_amount: ORDERING.toStripeAmount(p.price_huf),
+        },
+        quantity: p.quantity,
+      })),
+      ...(fee > 0
+        ? [{
+            price_data: {
+              currency: ORDERING.currency,
+              product_data: { name: "Házhozszállítás" },
+              unit_amount: ORDERING.toStripeAmount(fee),
+            },
+            quantity: 1,
+          }]
+        : []),
+    ],
+    metadata: { order_id: order.id },
+    success_url: `${site}/orders/${order.id}?paid=1`,
+    cancel_url: `${site}/checkout`,
+  });
+
+  // store the session id so the webhook can cross-check
+  await supabase
+    .from("orders")
+    .update({ stripe_session_id: session.id })
+    .eq("id", order.id);
+
+  return NextResponse.json({ url: session.url });
+}
