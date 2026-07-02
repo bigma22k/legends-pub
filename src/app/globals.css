@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+@theme {
+  /* Legends Pub brand tokens */
+  --color-charcoal: #17191C;
+  --color-panel: #1E2124;
+  --color-line: #2A2D31;
+  --color-line-strong: #3A3E43;
+  --color-chalk: #F3EFE6;
+  --color-fog: #A9AEB4;
+  --color-fog-dim: #8A8F95;
+  --color-felt: #1D6B4F;
+  --color-felt-ink: #EAF7F0;
+  --color-brass: #E8A33D;
+  --color-brass-hover: #F0B45A;
+  --color-brass-ink: #2B1A02;
+  --color-legend: #C93A38;
+  --color-legend-ink: #FCEBEB;
+  --color-legend-bg: #3A1514;
+
+  --font-display: var(--font-bebas), sans-serif;
+  --font-body: var(--font-archivo), sans-serif;
+}
+
+body {
+  background: var(--color-charcoal);
+  color: var(--color-chalk);
+  font-family: var(--font-body);
+}
+
+h1, h2, h3, .display {
+  font-family: var(--font-display);
+  letter-spacing: 0.02em;
+}
