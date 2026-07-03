@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { formatHuf } from "@/lib/config";
+import { ALLERGEN_IDS, ALLERGENS } from "@/lib/allergens";
 import type { Category, MenuItem } from "@/lib/types";
 
 export function MenuBrowser({
@@ -15,12 +16,29 @@ export function MenuBrowser({
   const [activeId, setActiveId] = useState<string | null>(
     categories[0]?.id ?? null,
   );
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [avoid, setAvoid] = useState<number[]>([]);
   const { add, lines, setQuantity } = useCart();
 
-  const visible = useMemo(
+  const inCategory = useMemo(
     () => items.filter((i) => i.category_id === activeId),
     [items, activeId],
   );
+  const visible = useMemo(
+    () =>
+      avoid.length === 0
+        ? inCategory
+        : inCategory.filter(
+            (i) => !(i.allergens ?? []).some((a) => avoid.includes(a)),
+          ),
+    [inCategory, avoid],
+  );
+  const hiddenCount = inCategory.length - visible.length;
+
+  const toggleAvoid = (n: number) =>
+    setAvoid((prev) =>
+      prev.includes(n) ? prev.filter((x) => x !== n) : [...prev, n],
+    );
 
   const qtyOf = (id: string) =>
     lines.find((l) => l.item.id === id)?.quantity ?? 0;
@@ -43,6 +61,49 @@ export function MenuBrowser({
         ))}
       </div>
 
+      <div className="mt-3">
+        <button
+          onClick={() => setFilterOpen((o) => !o)}
+          className={`text-sm transition ${
+            avoid.length > 0 ? "text-brass" : "text-fog hover:text-chalk"
+          }`}
+        >
+          Allergénszűrő{avoid.length > 0 && ` (${avoid.length})`}{" "}
+          {filterOpen ? "▴" : "▾"}
+        </button>
+        {filterOpen && (
+          <div className="mt-2 rounded-xl border border-line p-3">
+            <p className="text-xs text-fog-dim">
+              Jelöld be, amire allergiás vagy — az azt tartalmazó tételeket
+              elrejtjük.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {ALLERGEN_IDS.map((n) => (
+                <button
+                  key={n}
+                  onClick={() => toggleAvoid(n)}
+                  className={`rounded-full px-3 py-1 text-xs transition ${
+                    avoid.includes(n)
+                      ? "bg-legend font-medium text-legend-ink"
+                      : "border border-line-strong text-fog hover:text-chalk"
+                  }`}
+                >
+                  {n} · {ALLERGENS[n]}
+                </button>
+              ))}
+            </div>
+            {avoid.length > 0 && (
+              <button
+                onClick={() => setAvoid([])}
+                className="mt-2 text-xs text-fog underline hover:text-chalk"
+              >
+                Szűrő törlése
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
       <ul className="mt-4 divide-y divide-line">
         {visible.map((item) => {
           const qty = qtyOf(item.id);
@@ -59,6 +120,12 @@ export function MenuBrowser({
                 </p>
                 {item.description && (
                   <p className="mt-0.5 text-sm text-fog-dim">{item.description}</p>
+                )}
+                {(item.allergens ?? []).length > 0 && (
+                  <p className="mt-0.5 text-xs text-fog-dim">
+                    Allergének:{" "}
+                    {item.allergens.map((a) => ALLERGENS[a]).join(", ")}
+                  </p>
                 )}
               </div>
               <div className="flex items-center gap-3">
@@ -96,9 +163,16 @@ export function MenuBrowser({
             </li>
           );
         })}
+        {hiddenCount > 0 && (
+          <li className="py-3 text-center text-xs text-fog-dim">
+            {hiddenCount} tétel elrejtve az allergénszűrő miatt.
+          </li>
+        )}
         {visible.length === 0 && (
           <li className="py-10 text-center text-sm text-fog-dim">
-            Ebben a kategóriában most nincs elérhető tétel.
+            {avoid.length > 0
+              ? "Ebben a kategóriában minden tétel tartalmazza valamelyik kiszűrt allergént."
+              : "Ebben a kategóriában most nincs elérhető tétel."}
           </li>
         )}
       </ul>

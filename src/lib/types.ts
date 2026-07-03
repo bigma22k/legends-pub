@@ -19,6 +19,7 @@ export interface MenuItem {
   price_huf: number;
   is_available: boolean;
   is_promo: boolean;
+  allergens: number[];
   sort_order: number;
 }
 
