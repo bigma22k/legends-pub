@@ -1,10 +1,48 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { User } from "@supabase/supabase-js";
 import { useCart } from "@/lib/cart";
+import { createClient } from "@/lib/supabase/client";
 
 export function Header() {
   const { count } = useCart();
+  const router = useRouter();
+  // undefined = still checking; avoids a "Belépés" flash for logged-in users
+  const [user, setUser] = useState<User | null | undefined>(undefined);
+  const [isStaff, setIsStaff] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => setUser(data.user));
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setIsStaff(false);
+      return;
+    }
+    createClient()
+      .from("profiles")
+      .select("is_staff")
+      .eq("id", user.id)
+      .maybeSingle()
+      .then(({ data }) => setIsStaff(!!data?.is_staff));
+  }, [user]);
+
+  async function signOut() {
+    await createClient().auth.signOut();
+    setMenuOpen(false);
+    router.refresh();
+  }
+
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-charcoal/90 backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
@@ -24,6 +62,60 @@ export function Header() {
           >
             Események
           </Link>
+          {user === null && (
+            <Link href="/login" className="text-fog transition hover:text-chalk">
+              Belépés
+            </Link>
+          )}
+          {user && (
+            <div className="relative">
+              <button
+                onClick={() => setMenuOpen((o) => !o)}
+                aria-label="Fiók menü"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-felt font-semibold text-felt-ink transition hover:brightness-110"
+              >
+                {(user.email ?? "?").charAt(0).toUpperCase()}
+              </button>
+              {menuOpen && (
+                <>
+                  <button
+                    aria-hidden
+                    tabIndex={-1}
+                    onClick={() => setMenuOpen(false)}
+                    className="fixed inset-0 cursor-default"
+                  />
+                  <div className="absolute right-0 top-11 w-60 rounded-xl border border-line bg-panel p-3 shadow-lg">
+                    <p className="text-xs text-fog-dim">Bejelentkezve mint</p>
+                    <p className="truncate text-sm text-chalk">{user.email}</p>
+                    <div className="mt-3 space-y-1.5">
+                      <Link
+                        href="/account"
+                        onClick={() => setMenuOpen(false)}
+                        className="block rounded-lg border border-line-strong px-3 py-2 text-sm text-fog transition hover:border-fog hover:text-chalk"
+                      >
+                        Fiókom
+                      </Link>
+                      {isStaff && (
+                        <Link
+                          href="/staff"
+                          onClick={() => setMenuOpen(false)}
+                          className="block rounded-lg border border-line-strong px-3 py-2 text-sm text-fog transition hover:border-fog hover:text-chalk"
+                        >
+                          Konyha
+                        </Link>
+                      )}
+                      <button
+                        onClick={signOut}
+                        className="w-full rounded-lg border border-line-strong px-3 py-2 text-left text-sm text-fog transition hover:border-fog hover:text-chalk"
+                      >
+                        Kilépés
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           <Link
             href="/checkout"
             className="relative rounded-lg border border-line-strong px-3.5 py-2 font-medium transition hover:border-fog"

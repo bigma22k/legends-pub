@@ -23,7 +23,20 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => setLoggedIn(!!data.user));
+    supabase.auth.getUser().then(async ({ data }) => {
+      setLoggedIn(!!data.user);
+      if (!data.user) return;
+      // prefill contact details from the profile, without overwriting input
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("phone, default_address")
+        .eq("id", data.user.id)
+        .maybeSingle();
+      if (profile?.phone) setPhone((prev) => prev || profile.phone);
+      if (profile?.default_address) {
+        setAddress((prev) => prev || profile.default_address);
+      }
+    });
   }, []);
 
   const belowMinimum =

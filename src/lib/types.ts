@@ -23,6 +23,14 @@ export interface MenuItem {
   sort_order: number;
 }
 
+export interface Profile {
+  id: string;
+  full_name: string | null;
+  phone: string | null;
+  default_address: string | null;
+  is_staff: boolean;
+}
+
 export interface PubEvent {
   id: string;
   title: string;

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Header } from "@/components/Header";
 import { createClient } from "@/lib/supabase/client";
-import { formatHuf } from "@/lib/config";
+import { ORDER_STATUS_LABEL, formatHuf } from "@/lib/config";
 import { useCart } from "@/lib/cart";
 import type { Fulfillment, OrderStatus } from "@/lib/types";
 
@@ -26,15 +26,7 @@ interface LineRow {
   quantity: number;
 }
 
-const STATUS_LABEL: Record<OrderStatus, string> = {
-  pending: "Fizetésre vár",
-  paid: "Fizetve — hamarosan készítjük",
-  preparing: "Készül",
-  ready: "Átvehető a pultnál",
-  out_for_delivery: "Úton hozzád",
-  completed: "Teljesítve",
-  cancelled: "Törölve",
-};
+const STATUS_LABEL: Record<OrderStatus, string> = ORDER_STATUS_LABEL;
 
 const FLOW: Record<Fulfillment, OrderStatus[]> = {
   pickup: ["paid", "preparing", "ready", "completed"],

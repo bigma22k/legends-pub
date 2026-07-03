@@ -39,6 +39,16 @@ export const ORDERING = {
   toStripeAmount: (huf: number) => huf * 100,
 };
 
+export const ORDER_STATUS_LABEL = {
+  pending: "Fizetésre vár",
+  paid: "Fizetve — hamarosan készítjük",
+  preparing: "Készül",
+  ready: "Átvehető a pultnál",
+  out_for_delivery: "Úton hozzád",
+  completed: "Teljesítve",
+  cancelled: "Törölve",
+} as const;
+
 export function formatHuf(huf: number) {
   return new Intl.NumberFormat("hu-HU", {
     style: "currency",

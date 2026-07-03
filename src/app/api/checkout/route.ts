@@ -89,7 +89,7 @@ export async function POST(req: Request) {
       item.name + addons.map((a) => ` + ${a.name}`).join("");
     const unit_price_huf =
       item.price_huf + addons.reduce((s, a) => s + a.price_huf, 0);
-    return { id: item.id, name, unit_price_huf, quantity };
+    return { id: item.id, name, unit_price_huf, quantity, addon_ids: l.addons };
   });
 
   const subtotal = priced.reduce((s, p) => s + p.unit_price_huf * p.quantity, 0);
@@ -125,11 +125,21 @@ export async function POST(req: Request) {
       name_snapshot: p.name,
       unit_price_huf: p.unit_price_huf,
       quantity: p.quantity,
+      addon_menu_item_ids: p.addon_ids,
     })),
   );
   if (linesError) {
     return NextResponse.json({ error: "Nem sikerült menteni a tételeket" }, { status: 500 });
   }
+
+  // Remember contact details for next-time prefill (best effort)
+  await supabase
+    .from("profiles")
+    .update({
+      phone: body.phone,
+      ...(body.fulfillment === "delivery" ? { default_address: body.address } : {}),
+    })
+    .eq("id", user.id);
 
   const site = process.env.NEXT_PUBLIC_SITE_URL!;
   const session = await stripe.checkout.sessions.create({
