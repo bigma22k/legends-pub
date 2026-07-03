@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Header } from "@/components/Header";
+import { HeroSlideshow } from "@/components/HeroSlideshow";
 import { EventCards, type UpcomingEvent } from "@/components/EventCards";
 import { SITE } from "@/lib/config";
 import { budapestDate, nextOccurrence } from "@/lib/events";
@@ -38,8 +39,10 @@ export default async function HomePage() {
     <>
       <Header />
       <main>
-        {/* Hero */}
-        <section className="mx-auto max-w-5xl px-5 pt-14 pb-10 sm:pt-24">
+        {/* Hero with photo slideshow */}
+        <section className="relative overflow-hidden">
+          <HeroSlideshow />
+          <div className="relative mx-auto max-w-5xl px-5 pt-14 pb-10 sm:pt-24">
           <span className="inline-flex items-center gap-2 rounded-full border border-legend bg-legend-bg px-3.5 py-1.5 text-[11px] font-semibold tracking-wide text-[#F09595]">
             <span className="h-1.5 w-1.5 rounded-full bg-legend" />
             {todayEvent
@@ -68,6 +71,7 @@ export default async function HomePage() {
             >
               Asztalfoglalás: {SITE.phone}
             </a>
+          </div>
           </div>
         </section>
 

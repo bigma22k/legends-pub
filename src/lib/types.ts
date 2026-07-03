@@ -20,6 +20,7 @@ export interface MenuItem {
   is_available: boolean;
   is_promo: boolean;
   allergens: number[];
+  image_path: string | null;
   sort_order: number;
 }
 

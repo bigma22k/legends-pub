@@ -172,7 +172,24 @@ export function MenuBrowser({
           return (
             <li key={item.id} className="py-4">
               <div className="flex items-center justify-between gap-4">
-                <div>
+                {item.image_path && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.image_path}
+                    alt=""
+                    loading="lazy"
+                    // hide on load failure; the ref covers errors that fired
+                    // before hydration attached the onError handler
+                    ref={(el) => {
+                      if (el && el.complete && el.naturalWidth === 0) {
+                        el.classList.add("hidden");
+                      }
+                    }}
+                    onError={(e) => e.currentTarget.classList.add("hidden")}
+                    className="h-16 w-16 shrink-0 rounded-xl border border-line object-cover"
+                  />
+                )}
+                <div className="min-w-0 grow">
                   <p className="font-medium">
                     {item.name}
                     {item.is_promo && (
