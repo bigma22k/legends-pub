@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Header } from "@/components/Header";
-import { useCart } from "@/lib/cart";
+import { lineKey, linePrice, useCart } from "@/lib/cart";
 import { ORDERING, formatHuf } from "@/lib/config";
 import { createClient } from "@/lib/supabase/client";
 
@@ -44,7 +44,11 @@ export default function CheckoutPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          lines: lines.map((l) => ({ id: l.item.id, quantity: l.quantity })),
+          lines: lines.map((l) => ({
+            id: l.item.id,
+            quantity: l.quantity,
+            addons: l.addons.map((a) => a.id),
+          })),
           fulfillment,
           phone: phone.trim(),
           address: fulfillment === "delivery" ? address.trim() : null,
@@ -101,38 +105,46 @@ export default function CheckoutPage() {
 
             {/* Lines */}
             <ul className="mt-6 divide-y divide-line">
-              {lines.map((l) => (
-                <li key={l.item.id} className="flex items-center justify-between gap-3 py-3.5">
-                  <div>
-                    <p className="text-sm font-medium">{l.item.name}</p>
-                    <p className="text-xs text-fog-dim">
-                      {formatHuf(l.item.price_huf)} / db
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="flex items-center gap-1.5 rounded-lg border border-line-strong px-1">
-                      <button
-                        onClick={() => setQuantity(l.item.id, l.quantity - 1)}
-                        aria-label="kevesebb"
-                        className="h-8 w-7 text-brass"
-                      >
-                        −
-                      </button>
-                      <span className="min-w-4 text-center text-sm">{l.quantity}</span>
-                      <button
-                        onClick={() => setQuantity(l.item.id, l.quantity + 1)}
-                        aria-label="több"
-                        className="h-8 w-7 text-brass"
-                      >
-                        +
-                      </button>
+              {lines.map((l) => {
+                const key = lineKey(l.item, l.addons);
+                return (
+                  <li key={key} className="flex items-center justify-between gap-3 py-3.5">
+                    <div>
+                      <p className="text-sm font-medium">{l.item.name}</p>
+                      {l.addons.map((a) => (
+                        <p key={a.id} className="text-xs text-fog">
+                          + {a.name} ({formatHuf(a.price_huf)})
+                        </p>
+                      ))}
+                      <p className="text-xs text-fog-dim">
+                        {formatHuf(linePrice(l))} / db
+                      </p>
                     </div>
-                    <span className="min-w-20 text-right text-sm font-semibold text-brass">
-                      {formatHuf(l.item.price_huf * l.quantity)}
-                    </span>
-                  </div>
-                </li>
-              ))}
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1.5 rounded-lg border border-line-strong px-1">
+                        <button
+                          onClick={() => setQuantity(key, l.quantity - 1)}
+                          aria-label="kevesebb"
+                          className="h-8 w-7 text-brass"
+                        >
+                          −
+                        </button>
+                        <span className="min-w-4 text-center text-sm">{l.quantity}</span>
+                        <button
+                          onClick={() => setQuantity(key, l.quantity + 1)}
+                          aria-label="több"
+                          className="h-8 w-7 text-brass"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <span className="min-w-20 text-right text-sm font-semibold text-brass">
+                        {formatHuf(linePrice(l) * l.quantity)}
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
 
             {/* Totals */}

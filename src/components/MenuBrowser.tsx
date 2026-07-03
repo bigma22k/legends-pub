@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useCart } from "@/lib/cart";
-import { formatHuf } from "@/lib/config";
+import { ADDON_RULES, ADDON_SOURCE_SLUGS, formatHuf } from "@/lib/config";
 import { ALLERGEN_IDS, ALLERGENS } from "@/lib/allergens";
 import type { Category, MenuItem } from "@/lib/types";
 
@@ -13,11 +13,38 @@ export function MenuBrowser({
   categories: Category[];
   items: MenuItem[];
 }) {
+  const shownCategories = categories.filter(
+    (c) => !ADDON_SOURCE_SLUGS.includes(c.slug),
+  );
+  const slugById = useMemo(
+    () => new Map(categories.map((c) => [c.id, c.slug])),
+    [categories],
+  );
+  // Add-on items per source category, grouped by their description field
+  // ("Sajt" / "Zöldség" / "Köret", ...); items within a group share a price.
+  const addonGroupsBySource = useMemo(() => {
+    const map = new Map<string, { label: string; items: MenuItem[] }[]>();
+    for (const slug of ADDON_SOURCE_SLUGS) {
+      const cat = categories.find((c) => c.slug === slug);
+      const groups: { label: string; items: MenuItem[] }[] = [];
+      for (const a of items.filter((i) => i.category_id === cat?.id)) {
+        const label = a.description ?? "Egyéb";
+        const group = groups.find((g) => g.label === label);
+        if (group) group.items.push(a);
+        else groups.push({ label, items: [a] });
+      }
+      map.set(slug, groups);
+    }
+    return map;
+  }, [categories, items]);
+
   const [activeId, setActiveId] = useState<string | null>(
-    categories[0]?.id ?? null,
+    shownCategories[0]?.id ?? null,
   );
   const [filterOpen, setFilterOpen] = useState(false);
   const [avoid, setAvoid] = useState<number[]>([]);
+  // topping picker: which pizza is open + selected addon ids
+  const [picker, setPicker] = useState<{ itemId: string; selected: string[] } | null>(null);
   const { add, lines, setQuantity } = useCart();
 
   const inCategory = useMemo(
@@ -41,16 +68,38 @@ export function MenuBrowser({
     );
 
   const qtyOf = (id: string) =>
-    lines.find((l) => l.item.id === id)?.quantity ?? 0;
+    lines
+      .filter((l) => l.item.id === id)
+      .reduce((n, l) => n + l.quantity, 0);
+
+  const togglePickerAddon = (id: string, single: boolean) =>
+    setPicker((p) =>
+      p
+        ? {
+            ...p,
+            selected: p.selected.includes(id)
+              ? p.selected.filter((x) => x !== id)
+              : single
+                ? [id]
+                : [...p.selected, id],
+          }
+        : p,
+    );
+
+  const confirmPicker = (item: MenuItem, sourceItems: MenuItem[]) => {
+    const addons = sourceItems.filter((a) => picker?.selected.includes(a.id));
+    add(item, addons);
+    setPicker(null);
+  };
 
   return (
     <>
-      <div className="scrollbar-none -mx-5 mt-6 flex gap-2 overflow-x-auto px-5 pb-1">
-        {categories.map((c) => (
+      <div className="mt-6 flex flex-wrap gap-2">
+        {shownCategories.map((c) => (
           <button
             key={c.id}
             onClick={() => setActiveId(c.id)}
-            className={`shrink-0 rounded-full px-4 py-2 text-sm transition ${
+            className={`rounded-full px-4 py-2 text-sm transition ${
               c.id === activeId
                 ? "bg-felt font-medium text-felt-ink"
                 : "border border-line-strong text-fog hover:text-chalk"
@@ -106,60 +155,142 @@ export function MenuBrowser({
 
       <ul className="mt-4 divide-y divide-line">
         {visible.map((item) => {
+          const rules = ADDON_RULES[slugById.get(item.category_id) ?? ""];
+          const addonGroups = rules
+            ? (addonGroupsBySource.get(rules.source) ?? [])
+            : [];
+          const configurable = addonGroups.length > 0;
+          const sourceItems = addonGroups.flatMap((g) => g.items);
           const qty = qtyOf(item.id);
+          const pickerOpen = picker?.itemId === item.id;
+          const pickerTotal = pickerOpen
+            ? item.price_huf +
+              sourceItems
+                .filter((a) => picker.selected.includes(a.id))
+                .reduce((s, a) => s + a.price_huf, 0)
+            : item.price_huf;
           return (
-            <li key={item.id} className="flex items-center justify-between gap-4 py-4">
-              <div>
-                <p className="font-medium">
-                  {item.name}
-                  {item.is_promo && (
-                    <span className="ml-2 rounded-full bg-legend px-2 py-0.5 align-[2px] text-[10px] font-semibold tracking-wide text-legend-ink">
-                      AKCIÓ
-                    </span>
-                  )}
-                </p>
-                {item.description && (
-                  <p className="mt-0.5 text-sm text-fog-dim">{item.description}</p>
-                )}
-                {(item.allergens ?? []).length > 0 && (
-                  <p className="mt-0.5 text-xs text-fog-dim">
-                    Allergének:{" "}
-                    {item.allergens.map((a) => ALLERGENS[a]).join(", ")}
+            <li key={item.id} className="py-4">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="font-medium">
+                    {item.name}
+                    {item.is_promo && (
+                      <span className="ml-2 rounded-full bg-legend px-2 py-0.5 align-[2px] text-[10px] font-semibold tracking-wide text-legend-ink">
+                        AKCIÓ
+                      </span>
+                    )}
                   </p>
-                )}
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="font-semibold text-brass">
-                  {formatHuf(item.price_huf)}
-                </span>
-                {qty === 0 ? (
-                  <button
-                    onClick={() => add(item)}
-                    aria-label={`${item.name} kosárba`}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-line-strong text-lg transition hover:border-brass hover:text-brass"
-                  >
-                    +
-                  </button>
-                ) : (
-                  <div className="flex items-center gap-2 rounded-lg border border-brass px-1">
+                  {item.description && (
+                    <p className="mt-0.5 text-sm text-fog-dim">{item.description}</p>
+                  )}
+                  {(item.allergens ?? []).length > 0 && (
+                    <p className="mt-0.5 text-xs text-fog-dim">
+                      Allergének:{" "}
+                      {item.allergens.map((a) => ALLERGENS[a]).join(", ")}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="font-semibold text-brass">
+                    {formatHuf(item.price_huf)}
+                  </span>
+                  {configurable ? (
                     <button
-                      onClick={() => setQuantity(item.id, qty - 1)}
-                      aria-label="kevesebb"
-                      className="h-9 w-8 text-lg text-brass"
+                      onClick={() =>
+                        setPicker(
+                          pickerOpen ? null : { itemId: item.id, selected: [] },
+                        )
+                      }
+                      aria-label={`${item.name} kosárba`}
+                      className={`relative flex h-9 w-9 items-center justify-center rounded-lg border text-lg transition ${
+                        pickerOpen
+                          ? "border-brass text-brass"
+                          : "border-line-strong hover:border-brass hover:text-brass"
+                      }`}
                     >
-                      −
+                      +
+                      {qty > 0 && (
+                        <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-felt px-1 text-[10px] font-semibold text-felt-ink">
+                          {qty}
+                        </span>
+                      )}
                     </button>
-                    <span className="min-w-4 text-center text-sm font-semibold">{qty}</span>
+                  ) : qty === 0 ? (
                     <button
                       onClick={() => add(item)}
-                      aria-label="több"
-                      className="h-9 w-8 text-lg text-brass"
+                      aria-label={`${item.name} kosárba`}
+                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-line-strong text-lg transition hover:border-brass hover:text-brass"
                     >
                       +
                     </button>
-                  </div>
-                )}
+                  ) : (
+                    <div className="flex items-center gap-2 rounded-lg border border-brass px-1">
+                      <button
+                        onClick={() => setQuantity(item.id, qty - 1)}
+                        aria-label="kevesebb"
+                        className="h-9 w-8 text-lg text-brass"
+                      >
+                        −
+                      </button>
+                      <span className="min-w-4 text-center text-sm font-semibold">{qty}</span>
+                      <button
+                        onClick={() => add(item)}
+                        aria-label="több"
+                        className="h-9 w-8 text-lg text-brass"
+                      >
+                        +
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
+
+              {pickerOpen && (
+                <div className="mt-3 rounded-xl border border-line p-3">
+                  <p className="text-xs text-fog-dim">{rules!.title}</p>
+                  {addonGroups.map((g) => (
+                    <div key={g.label} className="mt-3">
+                      <p className="flex items-baseline justify-between border-b border-line pb-1 text-xs font-semibold uppercase tracking-wide text-fog">
+                        <span>{g.label}</span>
+                        <span className="font-normal normal-case">
+                          +{formatHuf(g.items[0]?.price_huf ?? 0)}
+                          {rules!.single ? "" : " / db"}
+                        </span>
+                      </p>
+                      <div className="mt-1.5 grid grid-cols-1 gap-1 sm:grid-cols-2">
+                        {g.items.map((a) => {
+                          const checked = picker.selected.includes(a.id);
+                          return (
+                            <label
+                              key={a.id}
+                              className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1 text-sm transition ${
+                                checked ? "text-felt-ink" : "text-fog hover:text-chalk"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  togglePickerAddon(a.id, !!rules!.single)
+                                }
+                                className="h-4 w-4 accent-felt"
+                              />
+                              {a.name}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                  <button
+                    onClick={() => confirmPicker(item, sourceItems)}
+                    className="mt-3 w-full rounded-lg bg-felt py-2.5 text-sm font-semibold text-felt-ink transition hover:brightness-110"
+                  >
+                    Kosárba · {formatHuf(pickerTotal)}
+                  </button>
+                </div>
+              )}
             </li>
           );
         })}

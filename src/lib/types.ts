@@ -26,4 +26,6 @@ export interface MenuItem {
 export interface CartLine {
   item: MenuItem;
   quantity: number;
+  /** Selected add-ons (e.g. pizza toppings) — priced on top of the item. */
+  addons: MenuItem[];
 }

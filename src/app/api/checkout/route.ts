@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { stripe } from "@/lib/stripe";
-import { ORDERING, deliveryFee } from "@/lib/config";
+import {
+  ADDON_RULES,
+  MAX_ADDONS_PER_LINE,
+  ORDERING,
+  deliveryFee,
+} from "@/lib/config";
 import type { Fulfillment } from "@/lib/types";
 
 interface Body {
-  lines: { id: string; quantity: number }[];
+  lines: { id: string; quantity: number; addons?: string[] }[];
   fulfillment: Fulfillment;
   phone: string;
   address: string | null;
@@ -27,11 +32,19 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Hiányzó szállítási cím" }, { status: 400 });
   }
 
-  // Never trust client prices: re-fetch from DB
-  const ids = body.lines.map((l) => l.id);
+  const lines = body.lines.map((l) => ({
+    ...l,
+    addons: [...new Set(l.addons ?? [])],
+  }));
+  if (lines.some((l) => l.addons.length > MAX_ADDONS_PER_LINE)) {
+    return NextResponse.json({ error: "Túl sok feltét egy tételen" }, { status: 400 });
+  }
+
+  // Never trust client prices: re-fetch base items and add-ons from DB
+  const ids = [...new Set(lines.flatMap((l) => [l.id, ...l.addons]))];
   const { data: items, error: itemsError } = await supabase
     .from("menu_items")
-    .select("id, name, price_huf, is_available")
+    .select("id, name, price_huf, is_available, category_id")
     .in("id", ids);
   if (itemsError || !items || items.length !== ids.length) {
     return NextResponse.json({ error: "Érvénytelen tétel a kosárban" }, { status: 400 });
@@ -43,13 +56,43 @@ export async function POST(req: Request) {
     );
   }
 
-  const priced = body.lines.map((l) => {
+  // Add-ons must be allowed for the base item's category and come from the
+  // rule's source category (kitchen sanity, not pricing)
+  if (lines.some((l) => l.addons.length > 0)) {
+    const { data: cats } = await supabase.from("categories").select("id, slug");
+    const slugById = new Map((cats ?? []).map((c) => [c.id, c.slug]));
+    for (const l of lines) {
+      if (l.addons.length === 0) continue;
+      const base = items.find((i) => i.id === l.id)!;
+      const rules = ADDON_RULES[slugById.get(base.category_id) ?? ""];
+      const valid =
+        rules &&
+        (!rules.single || l.addons.length <= 1) &&
+        l.addons.every(
+          (id) =>
+            slugById.get(
+              items.find((i) => i.id === id)?.category_id ?? "",
+            ) === rules.source,
+        );
+      if (!valid) {
+        return NextResponse.json({ error: "Érvénytelen feltét a kosárban" }, { status: 400 });
+      }
+    }
+  }
+
+  // One priced line per cart line: base item + its add-ons, combined
+  const priced = lines.map((l) => {
     const item = items.find((i) => i.id === l.id)!;
+    const addons = l.addons.map((id) => items.find((i) => i.id === id)!);
     const quantity = Math.max(1, Math.min(50, Math.floor(l.quantity)));
-    return { ...item, quantity };
+    const name =
+      item.name + addons.map((a) => ` + ${a.name}`).join("");
+    const unit_price_huf =
+      item.price_huf + addons.reduce((s, a) => s + a.price_huf, 0);
+    return { id: item.id, name, unit_price_huf, quantity };
   });
 
-  const subtotal = priced.reduce((s, p) => s + p.price_huf * p.quantity, 0);
+  const subtotal = priced.reduce((s, p) => s + p.unit_price_huf * p.quantity, 0);
   if (body.fulfillment === "delivery" && subtotal < ORDERING.minDeliveryOrderHuf) {
     return NextResponse.json({ error: "A rendelés nem éri el a minimumot" }, { status: 400 });
   }
@@ -80,7 +123,7 @@ export async function POST(req: Request) {
       order_id: order.id,
       menu_item_id: p.id,
       name_snapshot: p.name,
-      unit_price_huf: p.price_huf,
+      unit_price_huf: p.unit_price_huf,
       quantity: p.quantity,
     })),
   );
@@ -97,7 +140,7 @@ export async function POST(req: Request) {
         price_data: {
           currency: ORDERING.currency,
           product_data: { name: p.name },
-          unit_amount: ORDERING.toStripeAmount(p.price_huf),
+          unit_amount: ORDERING.toStripeAmount(p.unit_price_huf),
         },
         quantity: p.quantity,
       })),

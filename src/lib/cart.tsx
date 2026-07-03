@@ -6,13 +6,25 @@ import {
 import type { CartLine, Fulfillment, MenuItem } from "./types";
 import { deliveryFee } from "./config";
 
+/** Two lines are the same iff item and addon set match. */
+export function lineKey(item: MenuItem, addons: MenuItem[] = []) {
+  return [item.id, ...addons.map((a) => a.id).sort()].join("+");
+}
+
+export function linePrice(line: CartLine) {
+  return (
+    line.item.price_huf +
+    line.addons.reduce((s, a) => s + a.price_huf, 0)
+  );
+}
+
 interface CartState {
   lines: CartLine[];
   fulfillment: Fulfillment;
   setFulfillment: (f: Fulfillment) => void;
-  add: (item: MenuItem) => void;
-  remove: (itemId: string) => void;
-  setQuantity: (itemId: string, qty: number) => void;
+  add: (item: MenuItem, addons?: MenuItem[]) => void;
+  remove: (key: string) => void;
+  setQuantity: (key: string, qty: number) => void;
   clear: () => void;
   count: number;
   subtotal: number;
@@ -21,7 +33,8 @@ interface CartState {
 }
 
 const CartContext = createContext<CartState | null>(null);
-const STORAGE_KEY = "legends-cart-v1";
+// v2: lines carry addons; also invalidates carts from before the menu re-seed
+const STORAGE_KEY = "legends-cart-v2";
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
@@ -45,32 +58,37 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ lines, fulfillment }));
   }, [lines, fulfillment, hydrated]);
 
-  const add = (item: MenuItem) =>
+  const add = (item: MenuItem, addons: MenuItem[] = []) =>
     setLines((prev) => {
-      const existing = prev.find((l) => l.item.id === item.id);
+      const key = lineKey(item, addons);
+      const existing = prev.find((l) => lineKey(l.item, l.addons) === key);
       if (existing) {
         return prev.map((l) =>
-          l.item.id === item.id ? { ...l, quantity: l.quantity + 1 } : l,
+          lineKey(l.item, l.addons) === key
+            ? { ...l, quantity: l.quantity + 1 }
+            : l,
         );
       }
-      return [...prev, { item, quantity: 1 }];
+      return [...prev, { item, addons, quantity: 1 }];
     });
 
-  const remove = (itemId: string) =>
-    setLines((prev) => prev.filter((l) => l.item.id !== itemId));
+  const remove = (key: string) =>
+    setLines((prev) => prev.filter((l) => lineKey(l.item, l.addons) !== key));
 
-  const setQuantity = (itemId: string, qty: number) =>
+  const setQuantity = (key: string, qty: number) =>
     qty <= 0
-      ? remove(itemId)
+      ? remove(key)
       : setLines((prev) =>
-          prev.map((l) => (l.item.id === itemId ? { ...l, quantity: qty } : l)),
+          prev.map((l) =>
+            lineKey(l.item, l.addons) === key ? { ...l, quantity: qty } : l,
+          ),
         );
 
   const clear = () => setLines([]);
 
   const { count, subtotal, fee, total } = useMemo(() => {
     const subtotal = lines.reduce(
-      (sum, l) => sum + l.item.price_huf * l.quantity, 0,
+      (sum, l) => sum + linePrice(l) * l.quantity, 0,
     );
     const fee = fulfillment === "delivery" && subtotal > 0 ? deliveryFee(subtotal) : 0;
     return {

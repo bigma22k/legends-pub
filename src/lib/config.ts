@@ -6,6 +6,30 @@ export const SITE = {
   phone: "+36 30 685 8263",
 };
 
+// Add-on rules: which categories offer selectable add-ons, and where the
+// add-on items live. Source categories are hidden from the menu; their items
+// attach to cart lines instead. `single` = at most one add-on per line.
+export const ADDON_RULES: Record<
+  string,
+  { source: string; single?: boolean; title: string }
+> = {
+  pizzak: { source: "pizza-feltetek", title: "Extra feltétek (opcionális):" },
+  burgerek: {
+    source: "menu-koretek",
+    single: true,
+    title: "Menüben kéred? Válassz köretet (+800 Ft):",
+  },
+  wrapek: {
+    source: "menu-koretek",
+    single: true,
+    title: "Menüben kéred? Válassz köretet (+800 Ft):",
+  },
+};
+export const ADDON_SOURCE_SLUGS = [
+  ...new Set(Object.values(ADDON_RULES).map((r) => r.source)),
+];
+export const MAX_ADDONS_PER_LINE = 18;
+
 export const ORDERING = {
   currency: "huf",
   deliveryFeeHuf: 990,
