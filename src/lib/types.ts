@@ -23,6 +23,18 @@ export interface MenuItem {
   sort_order: number;
 }
 
+export interface PubEvent {
+  id: string;
+  title: string;
+  description: string | null;
+  starts_at: string;
+  ends_at: string | null;
+  entry_fee_huf: number | null;
+  capacity: number | null;
+  recurrence: "weekly" | null;
+  is_published: boolean;
+}
+
 export interface CartLine {
   item: MenuItem;
   quantity: number;

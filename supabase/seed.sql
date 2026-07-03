@@ -116,3 +116,8 @@ lateral (values
   ('uditok', 'Coca-Cola 0,33 l', null, 590, false, 1, array[]::int[])
 ) as x(cat, name, descr, price, promo, ord, alg)
 where c.slug = x.cat;
+
+-- Example events (requires migrations 0003 + 0004)
+insert into events (title, description, starts_at, ends_at, entry_fee_huf, capacity, recurrence) values
+  ('Legends Pub Quiz', '5 fős csapatok, 5 forduló: általános műveltség, sport, zene, film és Zalaegerszeg. A győztes csapat 20 000 Ft értékű fogyasztási utalványt nyer.', '2026-07-09T19:00:00+02:00', '2026-07-09T22:00:00+02:00', 1000, 12, 'weekly'),
+  ('Nyári Darts Bajnokság', '501 double-out, egyenes kieséses tábla. Nevezés a helyszínen 14:30-ig. Az első három helyezett kupát és fogyasztási utalványt kap.', '2026-07-18T15:00:00+02:00', '2026-07-18T20:00:00+02:00', 2000, 32, null);

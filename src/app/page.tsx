@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { Header } from "@/components/Header";
+import { EventCards, type UpcomingEvent } from "@/components/EventCards";
 import { SITE } from "@/lib/config";
+import { budapestDate, nextOccurrence } from "@/lib/events";
+import { createClient } from "@/lib/supabase/server";
+import type { PubEvent } from "@/lib/types";
+
+export const revalidate = 300; // events change rarely; ISR every 5 min
 
 const stats = [
   { value: "6", label: "biliárdasztal" },
@@ -9,7 +15,25 @@ const stats = [
   { value: "2", label: "csocsóasztal" },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const supabase = await createClient();
+  const now = new Date();
+  const { data: events } = await supabase
+    .from("events")
+    .select("*")
+    .or(`starts_at.gte.${now.toISOString()},recurrence.not.is.null`);
+
+  const upcoming: UpcomingEvent[] = ((events ?? []) as PubEvent[])
+    .map((e) => ({ e, next: nextOccurrence(e, now) }))
+    .filter((x): x is { e: PubEvent; next: Date } => x.next !== null)
+    .sort((a, b) => a.next.getTime() - b.next.getTime())
+    .slice(0, 4)
+    .map(({ e, next }) => ({ ...e, next_iso: next.toISOString() }));
+
+  const todayEvent = upcoming.find(
+    (e) => budapestDate(new Date(e.next_iso)) === budapestDate(now),
+  );
+
   return (
     <>
       <Header />
@@ -18,7 +42,9 @@ export default function HomePage() {
         <section className="mx-auto max-w-5xl px-5 pt-14 pb-10 sm:pt-24">
           <span className="inline-flex items-center gap-2 rounded-full border border-legend bg-legend-bg px-3.5 py-1.5 text-[11px] font-semibold tracking-wide text-[#F09595]">
             <span className="h-1.5 w-1.5 rounded-full bg-legend" />
-            MA ESTE · MECCSEK A KIVETÍTŐN
+            {todayEvent
+              ? `MA ESTE · ${todayEvent.title.toUpperCase()}`
+              : "MA ESTE · MECCSEK A KIVETÍTŐN"}
           </span>
           <h1 className="mt-5 text-6xl leading-[0.95] sm:text-8xl">
             Sör. Biliárd.
@@ -59,6 +85,22 @@ export default function HomePage() {
             ))}
           </div>
         </section>
+
+        {/* Events */}
+        {upcoming.length > 0 && (
+          <section id="esemenyek" className="mx-auto max-w-5xl scroll-mt-20 px-5 pt-14">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-4xl">Események</h2>
+              <a
+                href={`tel:${SITE.phone.replace(/\s/g, "")}`}
+                className="text-sm font-semibold text-brass"
+              >
+                Nevezés / asztalfoglalás →
+              </a>
+            </div>
+            <EventCards events={upcoming} />
+          </section>
+        )}
 
         {/* Info */}
         <section className="mx-auto max-w-5xl px-5 py-14">

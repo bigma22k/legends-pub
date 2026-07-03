@@ -19,6 +19,12 @@ export function Header() {
             Étlap
           </Link>
           <Link
+            href="/#esemenyek"
+            className="hidden text-fog transition hover:text-chalk sm:block"
+          >
+            Események
+          </Link>
+          <Link
             href="/checkout"
             className="relative rounded-lg border border-line-strong px-3.5 py-2 font-medium transition hover:border-fog"
           >
