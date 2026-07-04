@@ -61,6 +61,9 @@ export default function AccountPage() {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [signups, setSignups] = useState<SignupRow[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -153,6 +156,23 @@ export default function AccountPage() {
   async function cancelSignup(id: string) {
     await createClient().from("event_signups").delete().eq("id", id);
     setSignups((prev) => prev.filter((s) => s.id !== id));
+  }
+
+  async function deleteAccount() {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch("/api/account/delete", { method: "POST" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setDeleteError(data?.error ?? "A törlés nem sikerült");
+        return;
+      }
+      await createClient().auth.signOut();
+      window.location.href = "/";
+    } finally {
+      setDeleting(false);
+    }
   }
 
   if (!user) {
@@ -278,6 +298,61 @@ export default function AccountPage() {
                 </li>
               ))}
             </ul>
+          )}
+        </section>
+
+        {/* GDPR */}
+        <section className="mt-10">
+          <h2 className="text-2xl">Adatkezelés</h2>
+          <p className="mt-1 text-xs text-fog-dim">
+            Részletek az{" "}
+            <Link href="/adatvedelem" className="text-brass">
+              adatkezelési tájékoztatóban
+            </Link>
+            .
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <a
+              href="/api/account/export"
+              className="rounded-lg border border-line-strong px-4 py-2.5 text-sm text-fog transition hover:border-fog hover:text-chalk"
+            >
+              Adataim letöltése (JSON)
+            </a>
+            {!confirmingDelete && (
+              <button
+                onClick={() => setConfirmingDelete(true)}
+                className="rounded-lg border border-line-strong px-4 py-2.5 text-sm text-fog transition hover:border-legend hover:text-[#F09595]"
+              >
+                Fiók törlése
+              </button>
+            )}
+          </div>
+          {confirmingDelete && (
+            <div className="mt-4 rounded-xl border border-legend bg-legend-bg p-4">
+              <p className="text-sm text-[#F09595]">
+                A fiókod végleg törlődik: a profilod, a nevezéseid, és a
+                rendeléseidből minden személyes adat. Ez nem visszavonható.
+              </p>
+              {deleteError && (
+                <p className="mt-2 text-sm text-[#F09595]">{deleteError}</p>
+              )}
+              <div className="mt-3 flex items-center gap-3">
+                <button
+                  onClick={deleteAccount}
+                  disabled={deleting}
+                  className="rounded-lg bg-legend px-4 py-2.5 text-sm font-semibold text-legend-ink transition hover:brightness-110 disabled:opacity-40"
+                >
+                  {deleting ? "Törlés…" : "Végleges törlés"}
+                </button>
+                <button
+                  onClick={() => setConfirmingDelete(false)}
+                  disabled={deleting}
+                  className="text-sm text-fog underline hover:text-chalk"
+                >
+                  Mégse
+                </button>
+              </div>
+            </div>
           )}
         </section>
       </main>

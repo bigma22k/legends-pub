@@ -75,6 +75,13 @@ function LoginForm() {
           >
             Folytatás Google-fiókkal
           </button>
+          <p className="mt-5 text-center text-xs text-fog-dim">
+            A belépéssel elfogadod az{" "}
+            <a href="/adatvedelem" className="underline hover:text-fog">
+              adatkezelési tájékoztatóban
+            </a>{" "}
+            foglaltakat.
+          </p>
         </>
       )}
     </main>

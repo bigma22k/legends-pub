@@ -144,7 +144,13 @@ export default async function HomePage() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-5xl flex-col gap-2 px-5 py-8 text-sm text-fog-dim sm:flex-row sm:justify-between">
           <p>© {new Date().getFullYear()} {SITE.name}, {SITE.city}</p>
-          <p>{SITE.address}</p>
+          <p>
+            <Link href="/adatvedelem" className="transition hover:text-fog">
+              Adatkezelési tájékoztató
+            </Link>
+            {" · "}
+            {SITE.address}
+          </p>
         </div>
       </footer>
     </>
