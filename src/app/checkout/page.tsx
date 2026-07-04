@@ -17,9 +17,26 @@ export default function CheckoutPage() {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [note, setNote] = useState("");
+  const [payment, setPayment] = useState<"stripe" | "simplepay">("stripe");
+  const [billingName, setBillingName] = useState("");
+  const [billingAddress, setBillingAddress] = useState("");
+  const simplePayEnabled =
+    process.env.NEXT_PUBLIC_SIMPLEPAY_ENABLED === "true";
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // coming back from an unsuccessful SimplePay payment
+    const sp = new URLSearchParams(location.search).get("simplepay");
+    if (sp) {
+      setError(
+        sp === "cancel"
+          ? "A fizetést megszakítottad — a kosarad megvan, próbáld újra."
+          : "A SimplePay fizetés nem sikerült. Próbáld újra, vagy válassz másik fizetési módot.",
+      );
+    }
+  }, []);
 
   useEffect(() => {
     const supabase = createClient();
@@ -29,12 +46,16 @@ export default function CheckoutPage() {
       // prefill contact details from the profile, without overwriting input
       const { data: profile } = await supabase
         .from("profiles")
-        .select("phone, default_address")
+        .select("full_name, phone, default_address")
         .eq("id", data.user.id)
         .maybeSingle();
       if (profile?.phone) setPhone((prev) => prev || profile.phone);
       if (profile?.default_address) {
         setAddress((prev) => prev || profile.default_address);
+        setBillingAddress((prev) => prev || profile.default_address);
+      }
+      if (profile?.full_name) {
+        setBillingName((prev) => prev || profile.full_name);
       }
     });
   }, []);
@@ -47,6 +68,8 @@ export default function CheckoutPage() {
     phone.trim().length >= 6 &&
     !belowMinimum &&
     (fulfillment === "pickup" || address.trim().length >= 8) &&
+    billingName.trim().length >= 3 &&
+    billingAddress.trim().length >= 8 &&
     !submitting;
 
   async function submit() {
@@ -66,6 +89,9 @@ export default function CheckoutPage() {
           phone: phone.trim(),
           address: fulfillment === "delivery" ? address.trim() : null,
           note: note.trim() || null,
+          payment,
+          billing_name: billingName.trim(),
+          billing_address: billingAddress.trim(),
         }),
       });
       const data = await res.json();
@@ -206,6 +232,30 @@ export default function CheckoutPage() {
                   />
                 </label>
               )}
+              <p className="pt-2 text-sm text-fog">
+                Számlázási adatok{" "}
+                <span className="text-xs text-fog-dim">
+                  (a számlát e-mailben küldjük)
+                </span>
+              </p>
+              <label className="block text-sm">
+                <span className="text-fog">Számlázási név</span>
+                <input
+                  value={billingName}
+                  onChange={(e) => setBillingName(e.target.value)}
+                  placeholder="Kovács Anna"
+                  className="mt-1 w-full rounded-lg border border-line-strong bg-panel px-3.5 py-3 outline-none transition focus:border-brass"
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="text-fog">Számlázási cím</span>
+                <input
+                  value={billingAddress}
+                  onChange={(e) => setBillingAddress(e.target.value)}
+                  placeholder="8900 Zalaegerszeg, Példa utca 12."
+                  className="mt-1 w-full rounded-lg border border-line-strong bg-panel px-3.5 py-3 outline-none transition focus:border-brass"
+                />
+              </label>
               <label className="block text-sm">
                 <span className="text-fog">Megjegyzés (opcionális)</span>
                 <input
@@ -216,6 +266,33 @@ export default function CheckoutPage() {
                 />
               </label>
             </div>
+
+            {/* Payment method */}
+            {simplePayEnabled && (
+              <div className="mt-6">
+                <p className="text-sm text-fog">Fizetési mód</p>
+                <div className="mt-2 grid grid-cols-2 gap-2 rounded-xl border border-line p-1.5">
+                  {(
+                    [
+                      ["stripe", "Bankkártya (Stripe)"],
+                      ["simplepay", "SimplePay (OTP)"],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      onClick={() => setPayment(id)}
+                      className={`rounded-lg py-3 text-sm font-medium transition ${
+                        payment === id
+                          ? "bg-felt text-felt-ink"
+                          : "text-fog hover:text-chalk"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {error && (
               <p className="mt-4 rounded-lg border border-legend bg-legend-bg px-3 py-2 text-sm text-[#F09595]">

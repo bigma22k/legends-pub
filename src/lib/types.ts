@@ -21,6 +21,7 @@ export interface MenuItem {
   is_promo: boolean;
   allergens: number[];
   image_path: string | null;
+  vat_rate: number;
   sort_order: number;
 }
 

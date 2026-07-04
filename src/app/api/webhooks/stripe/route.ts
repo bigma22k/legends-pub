@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createInvoiceForOrder } from "@/lib/invoice";
 
 export async function POST(req: Request) {
   const payload = await req.text();
@@ -32,6 +33,10 @@ export async function POST(req: Request) {
         .eq("id", orderId)
         .eq("stripe_session_id", session.id)
         .eq("status", "pending");
+      // best effort — a failed invoice must not fail the payment webhook
+      await createInvoiceForOrder(orderId).catch((e) =>
+        console.error("invoice failed for order", orderId, e),
+      );
     }
   }
 

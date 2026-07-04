@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { stripe } from "@/lib/stripe";
 import {
   ADDON_RULES,
@@ -7,6 +8,7 @@ import {
   ORDERING,
   deliveryFee,
 } from "@/lib/config";
+import { simplePayConfigured, startPayment } from "@/lib/simplepay";
 import type { Fulfillment } from "@/lib/types";
 
 interface Body {
@@ -15,6 +17,9 @@ interface Body {
   phone: string;
   address: string | null;
   note: string | null;
+  payment?: "stripe" | "simplepay";
+  billing_name?: string;
+  billing_address?: string;
 }
 
 export async function POST(req: Request) {
@@ -28,8 +33,15 @@ export async function POST(req: Request) {
   if (!body.lines?.length) {
     return NextResponse.json({ error: "Üres kosár" }, { status: 400 });
   }
+  const payment = body.payment ?? "stripe";
+  if (payment === "simplepay" && !simplePayConfigured()) {
+    return NextResponse.json({ error: "A SimplePay fizetés nem elérhető" }, { status: 400 });
+  }
   if (body.fulfillment === "delivery" && !body.address) {
     return NextResponse.json({ error: "Hiányzó szállítási cím" }, { status: 400 });
+  }
+  if (!body.billing_name?.trim() || !body.billing_address?.trim()) {
+    return NextResponse.json({ error: "Hiányzó számlázási adatok" }, { status: 400 });
   }
 
   const lines = body.lines.map((l) => ({
@@ -111,6 +123,9 @@ export async function POST(req: Request) {
       subtotal_huf: subtotal,
       delivery_fee_huf: fee,
       total_huf: total,
+      payment_provider: payment,
+      billing_name: body.billing_name.trim(),
+      billing_address: body.billing_address.trim(),
     })
     .select("id")
     .single();
@@ -142,6 +157,29 @@ export async function POST(req: Request) {
     .eq("id", user.id);
 
   const site = process.env.NEXT_PUBLIC_SITE_URL!;
+
+  if (payment === "simplepay") {
+    try {
+      const { paymentUrl, transactionId } = await startPayment({
+        orderRef: order.id,
+        totalHuf: total,
+        customerEmail: user.email ?? "",
+        returnUrl: `${site}/api/payments/simplepay/return`,
+      });
+      // service role: users have no UPDATE policy on orders
+      await createAdminClient()
+        .from("orders")
+        .update({ payment_ref: transactionId })
+        .eq("id", order.id);
+      return NextResponse.json({ url: paymentUrl });
+    } catch (e) {
+      return NextResponse.json(
+        { error: e instanceof Error ? e.message : "SimplePay hiba" },
+        { status: 502 },
+      );
+    }
+  }
+
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     customer_email: user.email ?? undefined,
@@ -170,8 +208,10 @@ export async function POST(req: Request) {
     cancel_url: `${site}/checkout`,
   });
 
-  // store the session id so the webhook can cross-check
-  await supabase
+  // store the session id so the webhook can cross-check.
+  // Service role: users have no UPDATE policy on orders, so the previous
+  // user-client update was a silent no-op and paid orders stayed pending.
+  await createAdminClient()
     .from("orders")
     .update({ stripe_session_id: session.id })
     .eq("id", order.id);

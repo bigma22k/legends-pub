@@ -16,6 +16,7 @@ interface OrderRow {
   subtotal_huf: number;
   delivery_fee_huf: number;
   total_huf: number;
+  invoice_number: string | null;
   created_at: string;
 }
 
@@ -125,6 +126,11 @@ export default function OrderPage() {
               ? "Elvitel: Vizslaparki út 48."
               : `Szállítás: ${order.delivery_address}`}
           </p>
+          {order.invoice_number && (
+            <p className="mt-2 text-xs text-fog-dim">
+              Számla: {order.invoice_number} — e-mailben elküldve.
+            </p>
+          )}
         </div>
 
         <ul className="mt-6 divide-y divide-line">
