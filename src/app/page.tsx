@@ -40,9 +40,10 @@ export default async function HomePage() {
       <Header />
       <main>
         {/* Hero with photo slideshow */}
-        <section className="relative overflow-hidden">
-          <HeroSlideshow />
-          <div className="relative mx-auto max-w-5xl px-5 pt-14 pb-10 sm:pt-24">
+        <section className="mx-auto max-w-5xl px-5 pt-6 sm:pt-10">
+          <div className="relative overflow-hidden rounded-3xl border border-line">
+            <HeroSlideshow />
+            <div className="relative px-6 py-12 sm:px-12 sm:py-20">
           <span className="inline-flex items-center gap-2 rounded-full border border-legend bg-legend-bg px-3.5 py-1.5 text-[11px] font-semibold tracking-wide text-[#F09595]">
             <span className="h-1.5 w-1.5 rounded-full bg-legend" />
             {todayEvent
@@ -71,7 +72,8 @@ export default async function HomePage() {
             >
               Asztalfoglalás: {SITE.phone}
             </a>
-          </div>
+            </div>
+            </div>
           </div>
         </section>
 

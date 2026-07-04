@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { ADDON_RULES, ADDON_SOURCE_SLUGS, formatHuf } from "@/lib/config";
 import { ALLERGEN_IDS, ALLERGENS } from "@/lib/allergens";
@@ -9,9 +9,12 @@ import type { Category, MenuItem } from "@/lib/types";
 export function MenuBrowser({
   categories,
   items,
+  placeholderPaths = [],
 }: {
   categories: Category[];
   items: MenuItem[];
+  /** image_path values that are placeholder/missing files — shown without lightbox */
+  placeholderPaths?: string[];
 }) {
   const shownCategories = categories.filter(
     (c) => !ADDON_SOURCE_SLUGS.includes(c.slug),
@@ -45,6 +48,15 @@ export function MenuBrowser({
   const [avoid, setAvoid] = useState<number[]>([]);
   // topping picker: which pizza is open + selected addon ids
   const [picker, setPicker] = useState<{ itemId: string; selected: string[] } | null>(null);
+  // lightbox for expanded item photos
+  const [expanded, setExpanded] = useState<{ src: string; name: string } | null>(null);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setExpanded(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [expanded]);
   const { add, lines, setQuantity } = useCart();
 
   const inCategory = useMemo(
@@ -172,23 +184,43 @@ export function MenuBrowser({
           return (
             <li key={item.id} className="py-4">
               <div className="flex items-center justify-between gap-4">
-                {item.image_path && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={item.image_path}
-                    alt=""
-                    loading="lazy"
-                    // hide on load failure; the ref covers errors that fired
-                    // before hydration attached the onError handler
-                    ref={(el) => {
-                      if (el && el.complete && el.naturalWidth === 0) {
-                        el.classList.add("hidden");
+                {item.image_path &&
+                  (placeholderPaths.includes(item.image_path) ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={item.image_path}
+                      alt=""
+                      loading="lazy"
+                      onError={(e) => e.currentTarget.classList.add("hidden")}
+                      className="h-16 w-16 shrink-0 rounded-xl border border-line object-cover"
+                    />
+                  ) : (
+                    <button
+                      onClick={() =>
+                        setExpanded({ src: item.image_path!, name: item.name })
                       }
-                    }}
-                    onError={(e) => e.currentTarget.classList.add("hidden")}
-                    className="h-16 w-16 shrink-0 rounded-xl border border-line object-cover"
-                  />
-                )}
+                      aria-label={`${item.name} fotó nagyítása`}
+                      className="shrink-0 cursor-zoom-in transition hover:brightness-110"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.image_path}
+                        alt=""
+                        loading="lazy"
+                        // hide on load failure; the ref covers errors that fired
+                        // before hydration attached the onError handler
+                        ref={(el) => {
+                          if (el && el.complete && el.naturalWidth === 0) {
+                            el.closest("button")?.classList.add("hidden");
+                          }
+                        }}
+                        onError={(e) =>
+                          e.currentTarget.closest("button")?.classList.add("hidden")
+                        }
+                        className="h-16 w-16 rounded-xl border border-line object-cover"
+                      />
+                    </button>
+                  ))}
                 <div className="min-w-0 grow">
                   <p className="font-medium">
                     {item.name}
@@ -324,6 +356,24 @@ export function MenuBrowser({
           </li>
         )}
       </ul>
+
+      {expanded && (
+        <div
+          role="dialog"
+          aria-label={expanded.name}
+          onClick={() => setExpanded(null)}
+          className="fixed inset-0 z-50 flex cursor-zoom-out flex-col items-center justify-center gap-3 bg-charcoal/90 p-5 backdrop-blur-sm"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={expanded.src}
+            alt={expanded.name}
+            className="lightbox-in max-h-[75vh] max-w-full rounded-2xl border border-line object-contain shadow-2xl"
+          />
+          <p className="text-lg font-medium text-chalk">{expanded.name}</p>
+          <p className="text-xs text-fog-dim">Kattints a bezáráshoz (Esc)</p>
+        </div>
+      )}
     </>
   );
 }

@@ -1,3 +1,5 @@
+import { statSync } from "fs";
+import path from "path";
 import { createClient } from "@/lib/supabase/server";
 import { Header } from "@/components/Header";
 import { CartBar } from "@/components/CartBar";
@@ -5,6 +7,19 @@ import { MenuBrowser } from "@/components/MenuBrowser";
 import type { Category, MenuItem } from "@/lib/types";
 
 export const revalidate = 300; // menu changes rarely; ISR every 5 min
+
+// Generated placeholder tiles are a few KB; real food photos are much
+// bigger. Placeholder (or missing) images render without the lightbox.
+const PLACEHOLDER_MAX_BYTES = 10_000;
+
+function isPlaceholderImage(imagePath: string): boolean {
+  try {
+    const size = statSync(path.join(process.cwd(), "public", imagePath)).size;
+    return size < PLACEHOLDER_MAX_BYTES;
+  } catch {
+    return true; // missing file: nothing to expand
+  }
+}
 
 export default async function MenuPage() {
   const supabase = await createClient();
@@ -17,6 +32,15 @@ export default async function MenuPage() {
       .order("sort_order"),
   ]);
 
+  const imagePaths = [
+    ...new Set(
+      ((items ?? []) as MenuItem[])
+        .map((i) => i.image_path)
+        .filter((p): p is string => !!p),
+    ),
+  ];
+  const placeholderPaths = imagePaths.filter(isPlaceholderImage);
+
   return (
     <>
       <Header />
@@ -25,6 +49,7 @@ export default async function MenuPage() {
         <MenuBrowser
           categories={(categories ?? []) as Category[]}
           items={(items ?? []) as MenuItem[]}
+          placeholderPaths={placeholderPaths}
         />
       </main>
       <CartBar />
