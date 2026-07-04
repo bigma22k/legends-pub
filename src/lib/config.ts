@@ -60,3 +60,21 @@ export function formatHuf(huf: number) {
 export function deliveryFee(subtotal: number) {
   return subtotal >= ORDERING.freeDeliveryOverHuf ? 0 : ORDERING.deliveryFeeHuf;
 }
+
+// Delivery is limited to Zalaegerszeg. Free-text address check: city name
+// (accent-insensitive) or an accepted zip code must appear.
+export const DELIVERY_ZONE = {
+  city: "Zalaegerszeg",
+  zips: ["8900"],
+};
+
+export function isInDeliveryZone(address: string) {
+  const norm = address
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+  return (
+    norm.includes(DELIVERY_ZONE.city.toLowerCase()) ||
+    DELIVERY_ZONE.zips.some((z) => address.includes(z))
+  );
+}

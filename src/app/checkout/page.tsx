@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Header } from "@/components/Header";
 import { lineKey, linePrice, useCart } from "@/lib/cart";
-import { ORDERING, formatHuf } from "@/lib/config";
+import { DELIVERY_ZONE, ORDERING, formatHuf, isInDeliveryZone } from "@/lib/config";
 import { createClient } from "@/lib/supabase/client";
 
 export default function CheckoutPage() {
@@ -63,11 +63,16 @@ export default function CheckoutPage() {
   const belowMinimum =
     fulfillment === "delivery" && subtotal < ORDERING.minDeliveryOrderHuf;
 
+  const outOfZone =
+    fulfillment === "delivery" &&
+    address.trim().length >= 8 &&
+    !isInDeliveryZone(address);
+
   const canSubmit =
     count > 0 &&
     phone.trim().length >= 6 &&
     !belowMinimum &&
-    (fulfillment === "pickup" || address.trim().length >= 8) &&
+    (fulfillment === "pickup" || (address.trim().length >= 8 && !outOfZone)) &&
     billingName.trim().length >= 3 &&
     billingAddress.trim().length >= 8 &&
     !submitting;
@@ -136,7 +141,8 @@ export default function CheckoutPage() {
             </div>
             {fulfillment === "delivery" && (
               <p className="mt-2 text-xs text-fog-dim">
-                Szállítási díj {formatHuf(ORDERING.deliveryFeeHuf)} ·{" "}
+                Csak {DELIVERY_ZONE.city} területén · szállítási díj{" "}
+                {formatHuf(ORDERING.deliveryFeeHuf)} ·{" "}
                 {formatHuf(ORDERING.freeDeliveryOverHuf)} felett ingyenes ·
                 minimum rendelés {formatHuf(ORDERING.minDeliveryOrderHuf)}
               </p>
@@ -230,6 +236,13 @@ export default function CheckoutPage() {
                     placeholder="Zalaegerszeg, Példa utca 12."
                     className="mt-1 w-full rounded-lg border border-line-strong bg-panel px-3.5 py-3 outline-none transition focus:border-brass"
                   />
+                  {outOfZone && (
+                    <span className="mt-1.5 block text-xs text-[#F09595]">
+                      Sajnos csak {DELIVERY_ZONE.city} területére szállítunk —
+                      a címben szerepeljen a város neve vagy a{" "}
+                      {DELIVERY_ZONE.zips[0]}-s irányítószám.
+                    </span>
+                  )}
                 </label>
               )}
               <p className="pt-2 text-sm text-fog">

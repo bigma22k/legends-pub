@@ -7,6 +7,7 @@ import {
   MAX_ADDONS_PER_LINE,
   ORDERING,
   deliveryFee,
+  isInDeliveryZone,
 } from "@/lib/config";
 import { simplePayConfigured, startPayment } from "@/lib/simplepay";
 import type { Fulfillment } from "@/lib/types";
@@ -39,6 +40,12 @@ export async function POST(req: Request) {
   }
   if (body.fulfillment === "delivery" && !body.address) {
     return NextResponse.json({ error: "Hiányzó szállítási cím" }, { status: 400 });
+  }
+  if (body.fulfillment === "delivery" && !isInDeliveryZone(body.address!)) {
+    return NextResponse.json(
+      { error: "Sajnos jelenleg csak Zalaegerszeg területére szállítunk" },
+      { status: 400 },
+    );
   }
   if (!body.billing_name?.trim() || !body.billing_address?.trim()) {
     return NextResponse.json({ error: "Hiányzó számlázási adatok" }, { status: 400 });
