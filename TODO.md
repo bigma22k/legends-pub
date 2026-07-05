@@ -41,4 +41,3 @@ _Last updated: 2026-07-04_
 - Catalog is live data now (orders reference it) — no re-seeding; changes via Pult admin or targeted updates
 - Two Főételek items are currently flagged Elfogyott (csirkeszárny dishes) — revert in Pult if unintentional
 - Havi burger: update `allergens` + description each month
-- Pre-existing `tsc` implicit-any errors in `src/lib/supabase/server.ts` + `src/middleware.ts` would fail `next build` — a fix task was spawned earlier, verify it landed before deploying
