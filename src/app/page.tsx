@@ -77,21 +77,6 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Stats strip */}
-        <section className="border-y border-line">
-          <div className="mx-auto grid max-w-5xl grid-cols-2 sm:grid-cols-4">
-            {stats.map((s, i) => (
-              <div
-                key={s.label}
-                className={`px-5 py-6 text-center ${i > 0 ? "sm:border-l sm:border-line" : ""}`}
-              >
-                <p className="display text-4xl text-brass">{s.value}</p>
-                <p className="mt-1 text-sm text-fog">{s.label}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
         {/* Events */}
         {upcoming.length > 0 && (
           <section id="esemenyek" className="mx-auto max-w-5xl scroll-mt-20 px-5 pt-14">
@@ -107,6 +92,21 @@ export default async function HomePage() {
             <EventCards events={upcoming} />
           </section>
         )}
+
+        {/* Stats strip */}
+        <section className="mt-14 border-y border-line">
+          <div className="mx-auto grid max-w-5xl grid-cols-2 sm:grid-cols-4">
+            {stats.map((s, i) => (
+              <div
+                key={s.label}
+                className={`px-5 py-6 text-center ${i > 0 ? "sm:border-l sm:border-line" : ""}`}
+              >
+                <p className="display text-4xl text-brass">{s.value}</p>
+                <p className="mt-1 text-sm text-fog">{s.label}</p>
+              </div>
+            ))}
+          </div>
+        </section>
 
         {/* Info */}
         <section className="mx-auto max-w-5xl px-5 py-14">

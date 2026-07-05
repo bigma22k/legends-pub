@@ -25,12 +25,15 @@ export interface MenuItem {
   sort_order: number;
 }
 
+export type StaffRole = "admin" | "konyha" | "futar";
+
 export interface Profile {
   id: string;
   full_name: string | null;
   phone: string | null;
   default_address: string | null;
   is_staff: boolean;
+  staff_role: StaffRole;
 }
 
 export interface PubEvent {
