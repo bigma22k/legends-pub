@@ -4,7 +4,6 @@ _Last updated: 2026-07-05_
 
 ## Blockers before launch
 
-- [ ] **Run migrations 0010 + 0011** (`orders.estimated_ready_at`, `orders.cancel_reason`) in the SQL editor — checkout order-insert fails until then
 - [ ] **Real photos**: replace placeholder JPGs in `public/menu/` (5) and `public/hero/` (4) — filenames in the README.txt of each folder; lightbox auto-activates for real photos
 - [ ] **Google login config**: Google Cloud OAuth client + Supabase provider (steps in chat, redirect URI: `https://fkibsrbtlptzewherzmv.supabase.co/auth/v1/callback`); publish the consent screen before real users
 - [ ] **Privacy policy**: fill the `[KITÖLTENDŐ]` company details in `/adatvedelem` and get a lawyer review
@@ -42,4 +41,5 @@ _Last updated: 2026-07-05_
 - Two Főételek items are currently flagged Elfogyott (csirkeszárny dishes) — revert in Pult if unintentional
 - Havi burger: update `allergens` + description each month
 - Delivery/pickup time estimate tuning lives in `src/lib/estimate.ts` (`ESTIMATE` constants) — adjust base/queue/delivery minutes once real kitchen speed is known
-- Order sweeps (`src/lib/orderSweep.ts`): unpaid Stripe/SimplePay orders cancel after `PAYMENT_WINDOW_MS` (2 min, Stripe-verified before cancelling — no charge risk); paid orders not moved to "preparing" within `ACCEPT_WINDOW_MS` (2 min) auto-cancel + auto-refund (Stripe only — SimplePay refund API isn't built, logs a manual-refund warning). No cron exists yet — sweeps run opportunistically inside `/api/staff/orders` and `/api/estimate` GET, so they only fire while the staff board is open or a customer is on the checkout page. **2 minutes is very tight for real kitchen acceptance** — consider raising `ACCEPT_WINDOW_MS` once real service speed is known, to avoid auto-cancelling+refunding legitimate orders during a rush. Add a real Vercel Cron (needs Pro plan) hitting a dedicated sweep endpoint for guaranteed coverage independent of traffic.
+- Order sweeps (`src/lib/orderSweep.ts`): unpaid Stripe/SimplePay orders cancel after `PAYMENT_WINDOW_MS` (2 min, Stripe-verified before cancelling — no charge risk); paid orders not moved to "preparing" within `ACCEPT_WINDOW_MS` (5 min, bumped up from an initial 2 min draft) auto-cancel + auto-refund (Stripe only — SimplePay refund API isn't built, logs a manual-refund warning). No cron exists yet — sweeps run opportunistically inside `/api/staff/orders` and `/api/estimate` GET, so they only fire while the staff board is open or a customer is on the checkout page. Add a real Vercel Cron (needs Pro plan) hitting a dedicated sweep endpoint for guaranteed coverage independent of traffic.
+- Migrations 0009 (staff_role), 0010 (estimated_ready_at), 0011 (cancel_reason) confirmed applied 2026-07-05
