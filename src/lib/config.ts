@@ -3,7 +3,7 @@ export const SITE = {
   name: "Legends Pub",
   city: "Zalaegerszeg",
   address: "Vizslaparki út 48, 8900 Zalaegerszeg",
-  phone: "+36 30 685 8263",
+  phone: "+36 30 1234 123454",
 };
 
 // Add-on rules: which categories offer selectable add-ons, and where the

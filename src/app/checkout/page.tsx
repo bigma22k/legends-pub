@@ -25,6 +25,17 @@ export default function CheckoutPage() {
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [estimate, setEstimate] = useState<{
+    pickupMinutes: number;
+    deliveryMinutes: number;
+  } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/estimate")
+      .then((r) => r.json())
+      .then(setEstimate)
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     // coming back from an unsuccessful SimplePay payment
@@ -145,6 +156,16 @@ export default function CheckoutPage() {
                 {formatHuf(ORDERING.deliveryFeeHuf)} ·{" "}
                 {formatHuf(ORDERING.freeDeliveryOverHuf)} felett ingyenes ·
                 minimum rendelés {formatHuf(ORDERING.minDeliveryOrderHuf)}
+              </p>
+            )}
+            {estimate && (
+              <p className="mt-2 text-sm text-brass">
+                Becsült {fulfillment === "pickup" ? "elkészülési" : "kiszállítási"}{" "}
+                idő: kb.{" "}
+                {fulfillment === "pickup"
+                  ? `${estimate.pickupMinutes}–${estimate.pickupMinutes + 10}`
+                  : `${estimate.deliveryMinutes}–${estimate.deliveryMinutes + 10}`}{" "}
+                perc
               </p>
             )}
 

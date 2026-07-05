@@ -67,6 +67,29 @@ export function Header() {
               Belépés
             </Link>
           )}
+          {isStaff && (
+            <Link
+              href="/staff"
+              aria-label="Pult / Konyha"
+              title="Pult / Konyha"
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-felt text-felt-ink transition hover:brightness-110"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-4.5 w-4.5"
+                aria-hidden
+              >
+                <path d="M3 5h18l-1.5 6.5a2 2 0 0 1-2 1.5H6.5a2 2 0 0 1-2-1.5L3 5Z" />
+                <path d="M5 13v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" />
+                <path d="M9 5V3M12 5V2M15 5V3" />
+              </svg>
+            </Link>
+          )}
           {user && (
             <div className="relative">
               <button
@@ -95,15 +118,6 @@ export function Header() {
                       >
                         Fiókom
                       </Link>
-                      {isStaff && (
-                        <Link
-                          href="/staff"
-                          onClick={() => setMenuOpen(false)}
-                          className="block rounded-lg border border-line-strong px-3 py-2 text-sm text-fog transition hover:border-fog hover:text-chalk"
-                        >
-                          Konyha
-                        </Link>
-                      )}
                       <button
                         onClick={signOut}
                         className="w-full rounded-lg border border-line-strong px-3 py-2 text-left text-sm text-fog transition hover:border-fog hover:text-chalk"

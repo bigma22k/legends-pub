@@ -5,7 +5,7 @@ import { requireStaff } from "@/lib/staff";
 import type { PubEvent } from "@/lib/types";
 
 export async function GET() {
-  if (!(await requireStaff())) {
+  if (["admin", "konyha"].includes((await requireStaff())?.role ?? "") === false) {
     return NextResponse.json({ error: "Nincs jogosultság" }, { status: 403 });
   }
   const admin = createAdminClient();
@@ -27,7 +27,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  if (!(await requireStaff())) {
+  if (["admin", "konyha"].includes((await requireStaff())?.role ?? "") === false) {
     return NextResponse.json({ error: "Nincs jogosultság" }, { status: 403 });
   }
   const b = (await req.json()) as {
@@ -63,7 +63,7 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  if (!(await requireStaff())) {
+  if (["admin", "konyha"].includes((await requireStaff())?.role ?? "") === false) {
     return NextResponse.json({ error: "Nincs jogosultság" }, { status: 403 });
   }
   const b = (await req.json()) as { id?: string; is_published?: boolean };
@@ -81,7 +81,7 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  if (!(await requireStaff())) {
+  if (["admin", "konyha"].includes((await requireStaff())?.role ?? "") === false) {
     return NextResponse.json({ error: "Nincs jogosultság" }, { status: 403 });
   }
   const { id } = (await req.json()) as { id?: string };

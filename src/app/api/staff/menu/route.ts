@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireStaff } from "@/lib/staff";
 
 export async function GET() {
-  if (!(await requireStaff())) {
+  if (["admin", "konyha"].includes((await requireStaff())?.role ?? "") === false) {
     return NextResponse.json({ error: "Nincs jogosultság" }, { status: 403 });
   }
   const admin = createAdminClient();
@@ -15,7 +15,7 @@ export async function GET() {
 }
 
 export async function PATCH(req: Request) {
-  if (!(await requireStaff())) {
+  if (["admin", "konyha"].includes((await requireStaff())?.role ?? "") === false) {
     return NextResponse.json({ error: "Nincs jogosultság" }, { status: 403 });
   }
   const body = (await req.json()) as {

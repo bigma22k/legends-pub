@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { Header } from "@/components/Header";
 import { createClient } from "@/lib/supabase/client";
 import { ORDER_STATUS_LABEL, formatHuf } from "@/lib/config";
+import { formatEstimate } from "@/lib/estimate";
 import { useCart } from "@/lib/cart";
 import type { Fulfillment, OrderStatus } from "@/lib/types";
 
@@ -17,8 +18,19 @@ interface OrderRow {
   delivery_fee_huf: number;
   total_huf: number;
   invoice_number: string | null;
+  estimated_ready_at: string | null;
+  cancel_reason: "staff" | "out_of_stock" | "payment_timeout" | "not_accepted" | null;
   created_at: string;
 }
+
+const CANCEL_NOTE: Record<string, string> = {
+  payment_timeout:
+    "A fizetés nem érkezett meg időben, ezért töröltük a rendelést — nem történt terhelés.",
+  not_accepted:
+    "Sajnos nem sikerült időben elfogadnunk a rendelésed. A kifizetett összeget visszatérítjük.",
+  out_of_stock:
+    "Sajnos időközben elfogyott valamelyik tétel, ezért töröltük a rendelést. Ha már fizettél, a visszatérítésről a pub munkatársai gondoskodnak.",
+};
 
 interface LineRow {
   id: string;
@@ -108,6 +120,11 @@ export default function OrderPage() {
           <p className="text-lg font-semibold text-brass">
             {STATUS_LABEL[order.status]}
           </p>
+          {order.status === "cancelled" && order.cancel_reason && CANCEL_NOTE[order.cancel_reason] && (
+            <p className="mt-2 text-sm text-fog">
+              {CANCEL_NOTE[order.cancel_reason]}
+            </p>
+          )}
           {order.status !== "cancelled" && order.status !== "pending" && (
             <ol className="mt-4 flex items-center gap-1.5">
               {flow.map((s, i) => (
@@ -126,6 +143,15 @@ export default function OrderPage() {
               ? "Elvitel: Vizslaparki út 48."
               : `Szállítás: ${order.delivery_address}`}
           </p>
+          {order.estimated_ready_at &&
+            !["completed", "cancelled"].includes(order.status) && (
+              <p className="mt-1 text-sm text-fog">
+                Várható {order.fulfillment === "pickup" ? "átvétel" : "kiszállítás"}:{" "}
+                <span className="font-medium text-chalk">
+                  {formatEstimate(order.estimated_ready_at)}
+                </span>
+              </p>
+            )}
           {order.invoice_number && (
             <p className="mt-2 text-xs text-fog-dim">
               Számla: {order.invoice_number} — e-mailben elküldve.

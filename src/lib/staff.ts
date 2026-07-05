@@ -1,14 +1,23 @@
-// Server-only: resolve the session user iff they have profiles.is_staff.
+// Server-only: resolve the session user's staff access, or null.
+// select("*") keeps this tolerant of the staff_role column not existing
+// yet (pre-migration-0009 DBs fall back to admin).
 import { createClient } from "@/lib/supabase/server";
+import type { StaffRole } from "@/lib/types";
 
-export async function requireStaff() {
+export interface StaffContext {
+  userId: string;
+  role: StaffRole;
+}
+
+export async function requireStaff(): Promise<StaffContext | null> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
   const { data: profile } = await supabase
     .from("profiles")
-    .select("is_staff")
+    .select("*")
     .eq("id", user.id)
     .maybeSingle();
-  return profile?.is_staff ? user : null;
+  if (!profile?.is_staff) return null;
+  return { userId: user.id, role: (profile.staff_role ?? "admin") as StaffRole };
 }

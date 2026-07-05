@@ -47,7 +47,7 @@ export async function POST(req: Request) {
       const admin = createAdminClient();
       await admin
         .from("orders")
-        .update({ status: "cancelled" })
+        .update({ status: "cancelled", cancel_reason: "payment_timeout" })
         .eq("id", orderId)
         .eq("status", "pending");
     }

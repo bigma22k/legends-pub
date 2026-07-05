@@ -10,6 +10,7 @@ import {
   isInDeliveryZone,
 } from "@/lib/config";
 import { simplePayConfigured, startPayment } from "@/lib/simplepay";
+import { estimateReadyMinutes } from "@/lib/estimate";
 import type { Fulfillment } from "@/lib/types";
 
 interface Body {
@@ -118,6 +119,18 @@ export async function POST(req: Request) {
   const fee = body.fulfillment === "delivery" ? deliveryFee(subtotal) : 0;
   const total = subtotal + fee;
 
+  // Snapshot a ready-time estimate from the current kitchen queue depth.
+  // Public count, no RLS needed for the number, but the admin client is
+  // already at hand for the provider-ref writes below.
+  const { count: queuedOrders } = await createAdminClient()
+    .from("orders")
+    .select("id", { count: "exact", head: true })
+    .in("status", ["paid", "preparing"]);
+  const estimatedReadyAt = new Date(
+    Date.now() +
+      estimateReadyMinutes(queuedOrders ?? 0, body.fulfillment) * 60_000,
+  ).toISOString();
+
   // Create the pending order under the user's own RLS identity
   const { data: order, error: orderError } = await supabase
     .from("orders")
@@ -133,6 +146,7 @@ export async function POST(req: Request) {
       payment_provider: payment,
       billing_name: body.billing_name.trim(),
       billing_address: body.billing_address.trim(),
+      estimated_ready_at: estimatedReadyAt,
     })
     .select("id")
     .single();
@@ -190,6 +204,10 @@ export async function POST(req: Request) {
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     customer_email: user.email ?? undefined,
+    // Stripe's own floor is 30 min — the real ~2 min cutoff for abandoned
+    // payments is enforced by sweepUnpaidOrders() (lib/orderSweep.ts),
+    // this just stops truly abandoned sessions lingering the default 24h.
+    expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
     line_items: [
       ...priced.map((p) => ({
         price_data: {
